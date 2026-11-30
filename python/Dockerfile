@@ -4,7 +4,7 @@
 # Stages: base (Python and the pinned libraries) -> dev (adds pytest; the "mailer-tests" service
 #         in web/compose.dev.yaml) -> runtime (what web01 runs; no pip).
 
-FROM python:3.15.0-slim-trixie@sha256:f5b92f2a669a4c347044f29367f31983280b648250ca94dea66f98c53bc87e58 AS base
+FROM python:3.15.1-slim-trixie@sha256:533b0b2f9b5d46fd097091cf826f27902f1d6c3bca714b6dc74551356aa97a51 AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
