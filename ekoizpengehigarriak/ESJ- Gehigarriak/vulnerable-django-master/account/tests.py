@@ -21,6 +21,13 @@ class AccountSecurityTests(TestCase):
         })
         self.assertRedirects(result, path)
 
+    def test_login_without_destination_redirects_home(self):
+        result = self.client.post(reverse('accounts:login'), {
+            'username': 'writer', 'password': 'synthetic-writer-password',
+        })
+        self.assertRedirects(result, reverse('articles:home'))
+        self.assertIn('_auth_user_id', self.client.session)
+
     def test_logout_requires_post_and_csrf(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.user)

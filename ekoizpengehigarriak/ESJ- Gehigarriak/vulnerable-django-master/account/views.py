@@ -1,9 +1,11 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import login, logout
 
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
+
+from .forms import LoginForm
 
 @require_http_methods(["GET", "POST"])
 def signup_view(request):
@@ -29,19 +31,19 @@ def signup_view(request):
 def login_view(request):
     error = False
     if request.method == 'POST':
-        form = AuthenticationForm(data = request.POST)
+        form = LoginForm(data=request.POST)
         if form.is_valid():
             #login the user
             user = form.get_user()
             login(request, user)
-            target = request.POST.get('next')
+            target = form.cleaned_data['next']
             if url_has_allowed_host_and_scheme(target, {request.get_host()}, require_https=request.is_secure()):
                 return redirect(target)
             return redirect('articles:home')
         else:
             error = True
     else:
-        form = AuthenticationForm()
+        form = LoginForm()
     context = {
         'form': form,
         'error': error,
