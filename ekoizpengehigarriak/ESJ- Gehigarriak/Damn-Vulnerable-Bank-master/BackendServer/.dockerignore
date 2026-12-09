@@ -1,0 +1,10 @@
+node_modules
+.env*
+tls
+*.pem
+*.key
+docs
+integration
+test
+*.postman_collection.json
+.verification

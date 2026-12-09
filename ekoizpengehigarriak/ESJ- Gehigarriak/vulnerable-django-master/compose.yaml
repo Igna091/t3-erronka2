@@ -1,0 +1,18 @@
+services:
+  web:
+    build: .
+    ports:
+      - "${DJANGO_BIND_IP:-127.0.0.1}:${DJANGO_HOST_PORT:-8443}:8443"
+    environment:
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS}"
+      DJANGO_HSTS_SUBDOMAINS: "${DJANGO_HSTS_SUBDOMAINS:-0}"
+      DJANGO_HSTS_PRELOAD: "${DJANGO_HSTS_PRELOAD:-0}"
+      DJANGO_DATABASE: /data/db.sqlite3
+      DJANGO_MEDIA_ROOT: /data/media
+    volumes:
+      - django_data:/data
+      - ${TLS_DIR:-./tls}:/run/tls:ro
+
+volumes:
+  django_data:

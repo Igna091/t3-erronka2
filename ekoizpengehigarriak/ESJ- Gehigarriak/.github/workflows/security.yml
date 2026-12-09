@@ -1,0 +1,140 @@
+name: Security verification and delivery
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  django:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vulnerable-django-master
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r requirements.txt
+      - run: |
+          python manage.py collectstatic --noinput
+          python manage.py test -v 2
+          python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_DEBUG: '1'
+
+  bank:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Damn-Vulnerable-Bank-master/BackendServer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --omit=dev
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Configure isolated HTTPS test services
+        run: |
+          cert_dir="$(mktemp -d)"
+          chmod 755 "$cert_dir"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
+            -addext 'subjectAltName=DNS:localhost' \
+            -keyout "$cert_dir/key.pem" -out "$cert_dir/cert.pem"
+          chmod 644 "$cert_dir/key.pem"
+          {
+            printf 'TLS_DIR=%s\n' "$cert_dir"
+            printf 'DJANGO_ALLOWED_HOSTS=localhost\nDJANGO_HSTS_SUBDOMAINS=1\nDJANGO_HSTS_PRELOAD=1\n'
+            printf 'DJANGO_SECRET_KEY=%s\n' "$(openssl rand -hex 32)"
+            printf 'BANK_JWT_SECRET=%s\n' "$(openssl rand -hex 32)"
+            printf 'BANK_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+            printf 'BANK_DB_ROOT_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+          } >> "$GITHUB_ENV"
+      - name: Django over HTTPS
+        working-directory: vulnerable-django-master
+        run: |
+          docker compose -p esj-ci-web up --build -d
+          curl --retry 20 --retry-all-errors --retry-delay 2 --max-time 10 --fail --silent --show-error \
+            --cacert "$TLS_DIR/cert.pem" https://localhost:8443/ > /dev/null
+          docker compose -p esj-ci-web exec -T web python manage.py check --deploy --fail-level WARNING
+      - name: MySQL integration and bank HTTPS
+        working-directory: Damn-Vulnerable-Bank-master/BackendServer
+        run: |
+          docker compose -p esj-ci-bank up --build -d --wait --wait-timeout 160
+          curl --retry 10 --retry-all-errors --retry-delay 2 --max-time 10 --fail --silent --show-error \
+            --cacert "$TLS_DIR/cert.pem" https://localhost:3000/api/health/check
+          docker compose -p esj-ci-bank run --rm --no-deps -T \
+            -v "$PWD/integration:/app/integration:ro" api npm run test:integration
+      - name: Remove isolated services
+        if: always() && env.TLS_DIR != ''
+        run: |
+          docker compose -p esj-ci-web -f vulnerable-django-master/compose.yaml down --volumes
+          docker compose -p esj-ci-bank -f Damn-Vulnerable-Bank-master/BackendServer/docker-compose.yml down --volumes
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Damn-Vulnerable-Bank-master/DamnVulnerableBank
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - name: Verify the Gradle wrapper
+        run: |
+          echo '498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+      - run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease assembleDebugAndroidTest
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: bank-android
+          path: |
+            Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/build/outputs/apk/debug/*.apk
+            Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  deliver:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [django, bank, containers, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Publish web and API images to GitHub Container Registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9][A-Za-z0-9_.-]{0,126}$ ]]
+          namespace="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --pull -t "$namespace/django:$RELEASE_TAG" vulnerable-django-master
+          docker build --pull -t "$namespace/bank-api:$RELEASE_TAG" Damn-Vulnerable-Bank-master/BackendServer
+          docker push "$namespace/django:$RELEASE_TAG"
+          docker push "$namespace/bank-api:$RELEASE_TAG"

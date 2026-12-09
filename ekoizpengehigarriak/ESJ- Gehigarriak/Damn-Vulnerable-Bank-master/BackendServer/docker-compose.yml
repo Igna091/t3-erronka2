@@ -1,0 +1,39 @@
+services:
+  api:
+    build: .
+    ports:
+      - "${BANK_BIND_IP:-127.0.0.1}:${BANK_HOST_PORT:-3000}:3000"
+    environment:
+      BANK_JWT_SECRET: "${BANK_JWT_SECRET:?Set BANK_JWT_SECRET}"
+      DB_HOST: mysql
+      DB_NAME: dvba
+      DB_USER: dvba_app
+      DB_PASSWORD: "${BANK_DB_PASSWORD:?Set BANK_DB_PASSWORD}"
+      TLS_KEY_FILE: /run/tls/key.pem
+      TLS_CERT_FILE: /run/tls/cert.pem
+    volumes:
+      - ${TLS_DIR:-./tls}:/run/tls:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: "${BANK_DB_ROOT_PASSWORD:?Set BANK_DB_ROOT_PASSWORD}"
+      MYSQL_PASSWORD: "${BANK_DB_PASSWORD:?Set BANK_DB_PASSWORD}"
+      MYSQL_USER: dvba_app
+      MYSQL_DATABASE: dvba
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1 FROM users LIMIT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: on-failure
+
+volumes:
+  mysql_data:

@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "dvba",
+    "_postman_id": "9494e102-7f3e-00ea-b0d2-7f35c92764eb",
+    "description": "HTTPS API. Import the local CA into Postman for development and set the variables in a private environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Login",
+      "request": {
+        "url": "{{ORIGIN}}/api/user/login",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{USERNAME}}\",\n  \"password\": \"{{PASSWORD}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "View Balance",
+      "request": {
+        "url": "{{ORIGIN}}/api/balance/view",
+        "method": "POST",
+        "header": [],
+        "description": ""
+      },
+      "response": []
+    },
+    {
+      "name": "Register",
+      "request": {
+        "url": "{{ORIGIN}}/api/user/register",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{USERNAME}}\",\n  \"password\": \"{{PASSWORD}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Balance Transfer",
+      "request": {
+        "url": "{{ORIGIN}}/api/balance/transfer",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to_account\": \"{{BENEFICIARY_ACCOUNT}}\",\n  \"amount\": \"{{AMOUNT}}\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Health Check",
+      "request": {
+        "url": "{{ORIGIN}}/api/health/check",
+        "method": "GET",
+        "header": [],
+        "description": "",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "View Transactions",
+      "request": {
+        "url": "{{ORIGIN}}/api/transactions/view",
+        "method": "POST",
+        "header": [],
+        "description": ""
+      },
+      "response": []
+    },
+    {
+      "name": "View beneficiary",
+      "request": {
+        "url": "{{ORIGIN}}/api/beneficiary/view",
+        "method": "POST",
+        "header": [],
+        "description": ""
+      },
+      "response": []
+    },
+    {
+      "name": "Add beneficiary",
+      "request": {
+        "url": "{{ORIGIN}}/api/beneficiary/add",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"account_number\": \"{{BENEFICIARY_ACCOUNT}}\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Pending beneficiary list",
+      "request": {
+        "url": "{{ORIGIN}}/api/beneficiary/pending",
+        "method": "POST",
+        "header": [],
+        "description": ""
+      },
+      "response": []
+    },
+    {
+      "name": "Approve beneficiary",
+      "request": {
+        "url": "{{ORIGIN}}/api/beneficiary/approve",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{BENEFICIARY_ID}}\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "User profile",
+      "request": {
+        "url": "{{ORIGIN}}/api/user/profile",
+        "method": "POST",
+        "header": [],
+        "description": ""
+      },
+      "response": []
+    },
+    {
+      "name": "Change password",
+      "request": {
+        "url": "{{ORIGIN}}/api/user/change-password",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"password\": \"{{PASSWORD}}\",\n  \"new_password\": \"{{NEW_PASSWORD}}\"\n}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Download transactions PDF",
+      "request": {
+        "url": "{{ORIGIN}}/api/transactions/download",
+        "method": "POST",
+        "header": []
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "ORIGIN",
+      "value": "https://localhost:3000"
+    },
+    {
+      "key": "TOKEN",
+      "value": ""
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": {
+      "token": "{{TOKEN}}"
+    }
+  }
+}

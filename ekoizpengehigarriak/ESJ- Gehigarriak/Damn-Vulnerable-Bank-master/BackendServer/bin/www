@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+const https = require('node:https');
+const { readFileSync } = require('node:fs');
+const app = require('../app');
+const { sequelize } = require('../models');
+
+const port = Number(process.env.PORT ?? 3000);
+const tls = {
+    key: readFileSync(process.env.TLS_KEY_FILE),
+    cert: readFileSync(process.env.TLS_CERT_FILE),
+    minVersion: 'TLSv1.2'
+};
+sequelize.authenticate().then(() => {
+    https.createServer(tls, app).listen(port, () => console.log(`HTTPS API listening on port ${port}`));
+}).catch(() => {
+    console.error('Database connection failed.');
+    process.exitCode = 1;
+});

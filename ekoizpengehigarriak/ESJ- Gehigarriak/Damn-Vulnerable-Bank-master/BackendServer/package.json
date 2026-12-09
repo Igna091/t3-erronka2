@@ -1,0 +1,31 @@
+{
+  "name": "damn-vulnerable-bank",
+  "version": "1.1.0",
+  "description": "Standalone backend server for Damn Vulnerable Bank",
+  "main": "index.js",
+  "scripts": {
+    "start": "node ./bin/www",
+    "test": "node --test",
+    "test:integration": "node --test integration/mysql.integration.js"
+  },
+  "keywords": [],
+  "author": "Rewanth Tammana",
+  "license": "ISC",
+  "dependencies": {
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.5",
+    "jsonwebtoken": "9.0.3",
+    "mysql2": "3.26.4",
+    "pdfkit": "0.21.0",
+    "sequelize": "6.37.8"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rewanthtammana/Damn-Vulnerable-Bank"
+  },
+  "overrides": {
+    "sequelize": {
+      "uuid": "11.1.1"
+    }
+  }
+}

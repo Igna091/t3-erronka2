@@ -1,0 +1,11 @@
+.venv
+.test-deps
+__pycache__
+**/__pycache__
+*.sqlite3
+.env*
+tls
+media
+staticfiles
+assets/node_modules
+.verification
