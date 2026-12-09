@@ -1,46 +1,46 @@
-# Correcciones de seguridad de la Erronka 3
+# Erronka 3ko segurtasun-zuzenketak
 
-Trabajo realizado sobre [ESJ-Txostena-Erronka3.docx](ESJ-Txostena-Erronka3.docx) y [Pausuak-Erronka3.docx](Pausuak-Erronka3.docx). Se corrigieron los flujos de búsqueda, acceso y publicación de Django, y los de autenticación, cuentas, transferencias y almacenamiento del banco Android.
+[ESJ-Txostena-Erronka3.docx](ESJ-Txostena-Erronka3.docx) eta [Pausuak-Erronka3.docx](Pausuak-Erronka3.docx) dokumentuak hartu dira lanaren abiapuntutzat. Djangoko bilaketa, saio-hasiera eta argitalpena zuzendu dira, baita Android banku-aplikazioko autentifikazioa, kontuen kudeaketa, transferentziak eta biltegiratzea ere.
 
 ## 1. Django
 
-| Hallazgo | Cambio aplicado |
+| Aurkitutako arazoa | Egindako aldaketa |
 | --- | --- |
-| La búsqueda deserializaba una cookie controlada por el navegador con `pickle`. | Se eliminó la serialización. La búsqueda trata el texto como datos con el ORM, admite GET y POST y elimina la cookie antigua al recibirla. |
-| La URL de publicación tenía una redirección relativa y el inicio de sesión aceptaba destinos externos. | La publicación usa la ruta de inicio de sesión con nombre y asigna la autoría desde la sesión. El parámetro `next` solo se acepta si cumple el origen y el esquema de la petición. El cierre de sesión exige POST con CSRF. |
-| Los formularios de acceso cargaban scripts de terceros y la web servía JavaScript antiguo. | Se retiraron esos scripts de las páginas activas. La navegación móvil usa JavaScript local. Se limitó la publicación de archivos estáticos y se añadió una política CSP para scripts y formularios. |
-| Las imágenes subidas se guardaban con el nombre y contenido originales. | Se verifican tamaño y formato, se genera un JPEG nuevo con nombre aleatorio y solo se sirven imágenes vinculadas a artículos. El mismo formulario se usa en el administrador. |
-| Django iniciaba con `DEBUG` habilitado y una clave fija. | Se actualizó a Django 5.2 LTS. Fuera del modo local explícito se exige una clave aleatoria, se aplican cookies seguras y se habilitan HTTPS y HSTS. La base de ejemplo se excluyó del contenedor. |
+| Bilaketak arakatzaileak kontrolatutako cookie bat deserializatzen zuen `pickle` erabiliz. | Serializazioa kendu da. Bilaketak testua datu gisa tratatzen du ORMaren bidez, GET eta POST eskaerak onartzen ditu eta cookie zaharra jasotzean ezabatzen du. |
+| Argitaratzeko URLak birbideratze erlatiboa zuen, eta saio-hasierak kanpoko helburuak onartzen zituen. | Argitaratzeko, saio-hasierako ibilbide izenduna erabiltzen da, eta egilea saiotik esleitzen da. `next` parametroa eskaeraren jatorriarekin eta eskemarekin bat datorrenean soilik onartzen da. Saioa ixteko, CSRF babesa duen POST eskaera behar da. |
+| Saioa hasteko inprimakiek hirugarrenen scriptak kargatzen zituzten, eta webguneak JavaScript zaharra zerbitzatzen zuen. | Script horiek orri aktiboetatik kendu dira. Gailu mugikorretako nabigazioak JavaScript lokala erabiltzen du. Fitxategi estatikoen argitalpena mugatu da, eta scriptetarako eta inprimakietarako CSP politika gehitu da. |
+| Igotako irudiak jatorrizko izenarekin eta edukiarekin gordetzen ziren. | Tamaina eta formatua egiaztatzen dira, ausazko izena duen JPEG berri bat sortzen da eta artikuluei lotutako irudiak soilik zerbitzatzen dira. Inprimaki bera erabiltzen da administrazio-panelean. |
+| Django `DEBUG` gaituta eta gako finko batekin abiarazten zen. | Django 5.2 LTS bertsiora eguneratu da. Modu lokala berariaz gaitu ezean, ausazko gakoa behar da, cookie seguruak erabiltzen dira eta HTTPS zein HSTS gaitzen dira. Adibideko datu-basea edukiontzitik kanpo utzi da. |
 
-La versión de Django se eligió de la rama con soporte a largo plazo. [Política de soporte de Django](https://www.djangoproject.com/download/)
+Epe luzerako euskarria duen adarretik aukeratu da Djangoren bertsioa. [Djangoren euskarri-politika](https://www.djangoproject.com/download/)
 
-La lectura de recetas sigue siendo pública. Publicar requiere una cuenta autenticada y el acceso al administrador requiere personal autorizado. Los permisos propios de Django siguen controlando los cambios realizados en el administrador.
+Errezetak irakurtzea publikoa da oraindik. Argitaratzeko, kontu batekin saioa hasi behar da, eta administrazio-panelera baimendutako langileak soilik sar daitezke. Djangoren baimenek kontrolatzen dituzte administrazio-panelean egindako aldaketak.
 
-Código principal en [búsqueda y publicación](vulnerable-django-master/homepage/views.py), [cuentas](vulnerable-django-master/account/views.py), [formularios de imagen](vulnerable-django-master/homepage/forms.py) y [ajustes](vulnerable-django-master/bakery/settings.py).
+Kode nagusia [bilaketan eta argitalpenean](vulnerable-django-master/homepage/views.py), [kontuetan](vulnerable-django-master/account/views.py), [irudi-inprimakietan](vulnerable-django-master/homepage/forms.py) eta [ezarpenetan](vulnerable-django-master/bakery/settings.py) dago.
 
-## 2. API del banco
+## 2. Bankuaren APIa
 
-| Hallazgo | Cambio aplicado |
+| Aurkitutako arazoa | Egindako aldaketa |
 | --- | --- |
-| La transferencia construía expresiones SQL con el importe y modificaba saldos en pasos independientes. | Se acepta solo un importe entero, positivo y representable. La cuenta de origen sale de la sesión. Se bloquean las dos cuentas en un orden fijo, se verifica que el destinatario esté aprobado y se actualizan ambos saldos y el registro en una transacción MySQL. |
-| Las contraseñas y las credenciales de ejemplo estaban en texto claro y la clave JWT era fija. | Se usa scrypt con sal aleatoria por contraseña. Se eliminaron del esquema las cuentas de ejemplo. La clave JWT se configura por entorno. Los JWT tienen 15 minutos de vigencia y el cambio de contraseña invalida los anteriores. Se limitaron por IP los intentos de acceso, registro y cambio de contraseña. |
-| Había controles en el cliente que podían confundirse con autorización efectiva. | La API obtiene la cuenta y el rol vigentes de la base de datos. Consulta de saldo, perfil, beneficiarios, historial y PDF se limitan a la cuenta autenticada. Ver y aprobar solicitudes pendientes exige el rol administrador. |
-| El API usaba HTTP y un cifrado casero compartido con el APK. | Se cambió a JSON sobre HTTPS con TLS 1.2 como mínimo. Los errores regresan códigos HTTP y mensajes controlados. Las respuestas llevan `Cache-Control: no-store`. El PDF se genera directamente como binario con PDFKit. |
-| MySQL arrancaba con credenciales predecibles y el proceso usaba el usuario raíz. | Compose exige credenciales por entorno. La cuenta de aplicación de una base nueva tiene solo `SELECT`, `INSERT`, `UPDATE` y `DELETE` sobre el esquema del banco. MySQL queda dentro de la red de Compose. Las cuentas nuevas tienen saldo inicial cero. |
+| Transferentziak zenbatekoa txertatzen zuen SQL adierazpenetan, eta saldoak urrats independenteetan aldatzen zituen. | Zenbaki oso positibo eta adierazgarriak soilik onartzen dira zenbateko gisa. Jatorrizko kontua saiotik hartzen da. Bi kontuak ordena finko batean blokeatzen dira, hartzailea onartuta dagoela egiaztatzen da eta bi saldoak zein erregistroa MySQL transakzio bakarrean eguneratzen dira. |
+| Pasahitzak eta adibideko kredentzialak testu arruntean zeuden, eta JWT gakoa finkoa zen. | scrypt erabiltzen da, pasahitz bakoitzerako ausazko gatzarekin. Adibideko kontuak eskematik kendu dira. JWT gakoa ingurune-aldagai bidez ezartzen da. JWT tokenek 15 minutuko balioaldia dute, eta pasahitza aldatzeak aurretik jaulkitako tokenak baliogabetzen ditu. Saioa hasteko, erregistratzeko eta pasahitza aldatzeko saiakerak IP helbidearen arabera mugatu dira. |
+| Bezeroaren aldeko kontrolak benetako baimentzat har zitezkeen. | APIak indarrean dauden kontua eta rola datu-basetik hartzen ditu. Saldoa, profila, onuradunak, historia eta PDFa saioa hasi duen kontura mugatzen dira. Zain dauden eskaerak ikusteko eta onartzeko, administratzaile-rola behar da. |
+| APIak HTTP eta APKarekin partekatutako enkriptatze propioa erabiltzen zituen. | JSON erabiltzen da HTTPS bidez, gutxienez TLS 1.2rekin. Erroreetan, HTTP kodeak eta kontrolatutako mezuak itzultzen dira. Erantzunek `Cache-Control: no-store` goiburua dute. PDFa PDFKit bidez sortzen da zuzenean, formatu bitarrean. |
+| MySQL aurreikus zitezkeen kredentzialekin abiarazten zen, eta prozesuak root erabiltzailea erabiltzen zuen. | Composek ingurune-aldagaien bidez eskatzen ditu kredentzialak. Datu-base berriko aplikazio-kontuak `SELECT`, `INSERT`, `UPDATE` eta `DELETE` baimenak soilik ditu bankuaren eskeman. MySQL Compose sarearen barruan geratzen da. Kontu berriek zero dute hasierako saldo gisa. |
 
-Código principal en [transferencia](Damn-Vulnerable-Bank-master/BackendServer/lib/api/Balance/transfer.js), [autorización](Damn-Vulnerable-Bank-master/BackendServer/middlewares/validateToken.js), [credenciales](Damn-Vulnerable-Bank-master/BackendServer/lib/passwords.js) y [esquema](Damn-Vulnerable-Bank-master/BackendServer/database/schema.sql).
+Kode nagusia [transferentzian](Damn-Vulnerable-Bank-master/BackendServer/lib/api/Balance/transfer.js), [baimen-kontrolean](Damn-Vulnerable-Bank-master/BackendServer/middlewares/validateToken.js), [kredentzialetan](Damn-Vulnerable-Bank-master/BackendServer/lib/passwords.js) eta [eskeman](Damn-Vulnerable-Bank-master/BackendServer/database/schema.sql) dago.
 
-### SQLi. Tres formas de actualizar el mismo saldo
+### SQL injekzioa. Saldo bera eguneratzeko hiru modu
 
-Los ejemplos usan un importe final calculado después de bloquear las cuentas y comprobar el saldo. En los tres casos, `transaction` es la transacción activa de Sequelize.
+Adibideek kontuak blokeatu eta saldoa egiaztatu ondoren kalkulatutako azken zenbatekoa erabiltzen dute. Hiru kasuetan, `transaction` Sequelize-ren transakzio aktiboa da.
 
-1. **ORM**, utilizado para el abono. Es la opción preferente para CRUD porque expresa la intención directamente y mantiene nombres, tipos y condiciones en el modelo.
+1. **ORM**, hartzailearen saldoari zenbatekoa gehitzeko erabiltzen dena. CRUD eragiketetarako aukera lehenetsia da, eragiketaren asmoa zuzenean adierazten duelako eta izenak, motak eta baldintzak ereduan mantentzen dituelako.
 
    ```js
    await users.update({ balance }, { where: { id }, transaction });
    ```
 
-2. **SQL con reemplazos nombrados**, probado en MySQL. Sequelize escapa cada valor antes de formar la sentencia.
+2. **SQL ordezkapen izendunekin**, MySQLn probatua. Sequelizek balio bakoitza ihes-karaktereen bidez tratatzen du SQL instrukzioa osatu aurretik.
 
    ```js
    await sequelize.query('UPDATE users SET balance = :balance WHERE id = :id', {
@@ -48,7 +48,7 @@ Los ejemplos usan un importe final calculado después de bloquear las cuentas y 
    });
    ```
 
-3. **SQL con parámetros enlazados**, utilizado para el cargo. Es la opción preferente cuando hace falta escribir SQL porque la sentencia y los valores se entregan por separado al controlador.
+3. **SQL parametro lotuekin**, bidaltzailearen saldoari zenbatekoa kentzeko erabiltzen dena. SQL idatzi behar denean aukera lehenetsia da, instrukzioa eta balioak bereizita ematen zaizkiolako kontrolatzaileari.
 
    ```js
    await sequelize.query('UPDATE users SET balance = $balance WHERE id = $id', {
@@ -56,55 +56,55 @@ Los ejemplos usan un importe final calculado después de bloquear las cuentas y 
    });
    ```
 
-La [prueba de integración](Damn-Vulnerable-Bank-master/BackendServer/integration/mysql.integration.js) ejecuta las tres variantes con registros temporales y verifica el saldo después de cada una. Luego envía dos transferencias simultáneas de 80 desde una cuenta con 100 de saldo. Comprueba los estados HTTP 200 y 400, los saldos finales de 20 y 90, y un único apunte en el historial.
+[Integrazio-probak](Damn-Vulnerable-Bank-master/BackendServer/integration/mysql.integration.js) hiru aldaerak exekutatzen ditu aldi baterako erregistroekin, eta aldaera bakoitzaren ondoren saldoa egiaztatzen du. Ondoren, 100eko saldoa duen kontu batetik 80ko bi transferentzia bidaltzen ditu aldi berean. HTTP 200 eta 400 egoera-kodeak, 20ko eta 90eko azken saldoak eta historian eragiketa bakarra agertzen dela egiaztatzen du.
 
 ## 3. Android
 
-1. **Permisos y actividades.** El manifiesto declara acceso a Internet y autenticación biométrica. La app muestra el diálogo del sistema al confirmar una transferencia y enseña la cuenta y el importe antes de enviarla. Internet es un permiso normal de Android. En Android 11 o posterior se admite biometría fuerte o credencial del dispositivo. Entre Android 7 y 10 se exige biometría fuerte para transferir. Solo se exporta la pantalla de arranque. Las cotizaciones se abren en el navegador con una URL HTTPS fija.
-2. **Almacenamiento.** Se elimina la preferencia `jwt` al arrancar. La app guarda el nuevo token en memoria, borra la sesión al salir o al cambiar contraseña y pide iniciar sesión cuando la API devuelve un 401. Solo se persiste la URL de configuración. Las peticiones de Volley usan caché desactivada, sin reintentos automáticos ni redirecciones. Se eliminó el registro de tokens, se desactivaron las copias de seguridad de datos y se protegieron las pantallas bancarias frente a capturas del sistema.
-3. **Transporte y compilación.** La app valida un origen HTTPS. La compilación de producción confía en las CA del sistema. La de depuración admite también una CA instalada por el usuario para el laboratorio. El proyecto usa JDK 17, Gradle 8.9, AGP 8.7.3 y SDK 35. El mínimo es Android 7, API 24. Se retiraron Firebase sin uso, el WebView y las comprobaciones de depuración del laboratorio del código activo.
-4. **Límite de sesión.** El cierre de sesión limpia el cliente. La API puede aceptar un JWT ya emitido hasta que expire, salvo que cambie la contraseña o se rote la clave. Para un despliegue bancario se requiere revocación por sesión y una confirmación de transferencias respaldada por el servidor. La biometría actual es una confirmación local.
+1. **Baimenak eta jarduerak.** Manifestuak Interneterako sarbidea eta autentifikazio biometrikoa deklaratzen ditu. Transferentzia baieztatzean, aplikazioak sistemaren elkarrizketa-koadroa erakusten du, eta bidali aurretik kontua eta zenbatekoa bistaratzen ditu. Interneterako sarbidea Androiden baimen arrunta da. Android 11tik aurrera, biometria sendoa edo gailuaren kredentziala onartzen da. Android 7tik 10era, biometria sendoa behar da transferentziak egiteko. Hasierako pantaila soilik esportatzen da. Kotizazioak arakatzailean irekitzen dira HTTPS URL finko baten bidez.
+2. **Biltegiratzea.** `jwt` hobespena aplikazioa abiaraztean ezabatzen da. Aplikazioak token berria memorian gordetzen du, saioa garbitzen du irtetean edo pasahitza aldatzean, eta APIak 401 kodea itzultzen duenean saioa hasteko eskatzen du. Konfigurazioaren URLa soilik gordetzen da modu iraunkorrean. Volleyren eskaerek cachea desgaituta dute eta ez dute saiakera automatikorik edo birbideratzerik egiten. Tokenak logetan idaztea kendu da, datuen babeskopiak desgaitu dira eta bankuko pantailak sistemaren pantaila-argazkien aurka babestu dira.
+3. **Garraioa eta konpilazioa.** Aplikazioak HTTPS jatorria baliozkotzen du. Produkzioko konpilazioak sistemaren ziurtagiri-agintaritzetan (CA) konfiantza du. Arazketa-konpilazioak erabiltzaileak laborategirako instalatutako CA bat ere onartzen du. Proiektuak JDK 17, Gradle 8.9, AGP 8.7.3 eta SDK 35 erabiltzen ditu. Gutxieneko bertsioa Android 7 (API 24) da. Erabiltzen ez zen Firebase, WebView eta laborategiko arazketa-egiaztapenak kode aktibotik kendu dira.
+4. **Saioaren muga.** Saioa ixteak bezeroan gordetako saio-datuak garbitzen ditu. APIak lehendik jaulkitako JWT bat onar dezake iraungi arte, pasahitza aldatzen edo gakoa berritzen ez bada. Banku-ingurunean hedatzeko, saio bakoitza baliogabetzeko aukera behar da, baita zerbitzariak babestutako transferentzien baieztapena ere. Egungo baieztapen biometrikoa gailuan egiten da.
 
-Documentación de referencia para [AGP 8.7](https://developer.android.com/build/releases/agp-8-7-0-release-notes) y [configuración de seguridad de red](https://developer.android.com/privacy-and-security/security-config).
+Erreferentziazko dokumentazioa [AGP 8.7ri](https://developer.android.com/build/releases/agp-8-7-0-release-notes) eta [sareko segurtasun-ezarpenei](https://developer.android.com/privacy-and-security/security-config) buruz.
 
-Código principal en [manifiesto](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/AndroidManifest.xml), [cliente HTTPS](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/java/com/app/damnvulnerablebank/BankApi.java), [opciones de red](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/res/xml/network_security_config.xml) y [confirmación de transferencias](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/java/com/app/damnvulnerablebank/SendMoney.java).
+Kode nagusia [manifestuan](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/AndroidManifest.xml), [HTTPS bezeroan](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/java/com/app/damnvulnerablebank/BankApi.java), [sare-aukeretan](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/res/xml/network_security_config.xml) eta [transferentzien baieztapenean](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/main/java/com/app/damnvulnerablebank/SendMoney.java) dago.
 
-## 4. Puesta en marcha
+## 4. Abian jartzea
 
 ### Django
 
-1. En `vulnerable-django-master`, copia [`.env.example`](vulnerable-django-master/.env.example) como `.env` y configura `DJANGO_SECRET_KEY` y `DJANGO_ALLOWED_HOSTS`. La clave se puede generar con `python -c "import secrets; print(secrets.token_hex(32))"`.
-2. Coloca en el directorio `tls/` el certificado y su clave como `cert.pem` y `key.pem`. El certificado debe cubrir el nombre de acceso. El usuario del contenedor debe poder leer la clave con los permisos mínimos necesarios.
-3. Ejecuta `docker compose up --build -d` y abre `https://localhost:8443/` con el certificado de la CA de desarrollo instalado en el cliente, o con una CA pública. Para crear un administrador, ejecuta `docker compose exec web python manage.py createsuperuser`.
-4. HSTS cubre el host de forma predeterminada. Activa `DJANGO_HSTS_SUBDOMAINS=1` solo si todos los subdominios usan HTTPS. `DJANGO_HSTS_PRELOAD=1` habilita la directiva de precarga cuando también se cubren los subdominios.
+1. `vulnerable-django-master` direktorioan, kopiatu [`.env.example`](vulnerable-django-master/.env.example) `.env` izenarekin eta ezarri `DJANGO_SECRET_KEY` eta `DJANGO_ALLOWED_HOSTS`. Gakoa sortzeko, erabili `python -c "import secrets; print(secrets.token_hex(32))"`.
+2. Jarri ziurtagiria eta haren gakoa `tls/` direktorioan, `cert.pem` eta `key.pem` izenekin, hurrenez hurren. Ziurtagiriak sartzeko erabiltzen den izena estali behar du. Edukiontziko erabiltzaileak gakoa irakurtzeko gutxieneko baimenak izan behar ditu.
+3. Exekutatu `docker compose up --build -d` eta ireki `https://localhost:8443/`. Erabili garapeneko CAren ziurtagiria bezeroan instalatuta, edo CA publiko bat. Administratzaile bat sortzeko, exekutatu `docker compose exec web python manage.py createsuperuser`.
+4. HSTS ostalariari aplikatzen zaio lehenespenez. Gaitu `DJANGO_HSTS_SUBDOMAINS=1` azpidomeinu guztiek HTTPS erabiltzen badute soilik. `DJANGO_HSTS_PRELOAD=1` aukerak aurrekargatzeko direktiba gaitzen du HSTS azpidomeinuei ere aplikatzen zaienean.
 
-La imagen de Django arranca con una base nueva en un volumen. La base SQLite de ejemplo sigue disponible como material del laboratorio. Para recuperar datos, trabaja sobre una copia separada, revisa y rota credenciales y sesiones antes de moverla, y conserva las imágenes asociadas.
+Djangoren irudia bolumen batean gordetako datu-base berri batekin abiarazten da. Adibideko SQLite datu-basea laborategiko material gisa erabilgarri dago oraindik. Datuak berreskuratzeko, lan egin kopia bereizi batean, berrikusi eta berritu kredentzialak zein saioak kopia lekuz aldatu aurretik, eta gorde lotutako irudiak.
 
-### API y Android
+### APIa eta Android
 
-1. En `Damn-Vulnerable-Bank-master/BackendServer`, copia [`.env.example`](Damn-Vulnerable-Bank-master/BackendServer/.env.example) como `.env`. Configura `BANK_JWT_SECRET` con 32 bytes aleatorios en hexadecimal y usa contraseñas distintas para MySQL. Coloca `tls/cert.pem` y `tls/key.pem` con la misma política de acceso del apartado anterior.
-2. Ejecuta `docker compose up --build -d` y comprueba `curl --cacert ruta/a/la/ca.pem https://localhost:3000/api/health/check`. La [colección Postman](Damn-Vulnerable-Bank-master/BackendServer/dvba.postman_collection.json) usa el contrato HTTPS actual.
-3. Compila en `Damn-Vulnerable-Bank-master/DamnVulnerableBank` con `gradlew.bat assembleDebug` en Windows o `bash ./gradlew assembleDebug` en Linux. Instala el APK generado. Configura el origen HTTPS de la API. En el emulador estándar Android puede ser `https://10.0.2.2:3000` con un certificado válido para esa IP y una CA de desarrollo instalada. En un teléfono físico configura `BANK_BIND_IP` con la interfaz LAN y usa el nombre o IP cubierto por el certificado.
-4. Registra cuentas nuevas. Para habilitar una cuenta de administración de pruebas de forma explícita, usa `docker compose exec api node bin/manage-users.js promote NOMBRE`. El alta pública crea usuarios ordinarios con saldo inicial cero. La prueba MySQL prepara saldos sintéticos para probar transferencias. El APK `release` requiere la firma de distribución correspondiente.
+1. `Damn-Vulnerable-Bank-master/BackendServer` direktorioan, kopiatu [`.env.example`](Damn-Vulnerable-Bank-master/BackendServer/.env.example) `.env` izenarekin. Ezarri `BANK_JWT_SECRET` hamaseitarrean adierazitako ausazko 32 byterekin eta erabili MySQLrako pasahitz desberdinak. Jarri `tls/cert.pem` eta `tls/key.pem`, aurreko ataleko sarbide-politika berarekin.
+2. Exekutatu `docker compose up --build -d` eta egiaztatu zerbitzua `curl --cacert ruta/a/la/ca.pem https://localhost:3000/api/health/check` komandoarekin. [Postman bildumak](Damn-Vulnerable-Bank-master/BackendServer/dvba.postman_collection.json) uneko HTTPS kontratua erabiltzen du.
+3. Konpilatu `Damn-Vulnerable-Bank-master/DamnVulnerableBank` direktorioan, `gradlew.bat assembleDebug` erabiliz Windowsen edo `bash ./gradlew assembleDebug` Linuxen. Instalatu sortutako APK fitxategia. Konfiguratu APIaren HTTPS jatorria. Androiden emuladore estandarrean `https://10.0.2.2:3000` erabil daiteke, IP horretarako balio duen ziurtagiri batekin eta garapeneko CA instalatuta. Telefono fisiko batean, ezarri `BANK_BIND_IP` LAN interfazearen IP helbidearekin eta erabili ziurtagiriak estaltzen duen izena edo IP helbidea.
+4. Erregistratu kontu berriak. Probako administratzaile-kontu bat berariaz gaitzeko, erabili `docker compose exec api node bin/manage-users.js promote NOMBRE`. Erregistro publikoak erabiltzaile arruntak sortzen ditu, hasierako saldoa zero izanik. MySQL probak saldo sintetikoak prestatzen ditu transferentziak probatzeko. `release` APKak dagokion banaketa-sinadura behar du.
 
-En un volumen MySQL existente, el esquema de inicialización no se ejecuta otra vez. Antes de actualizar, haz una copia, crea la cuenta SQL de permisos mínimos y rota la clave JWT. `node bin/manage-users.js disable-legacy` sustituye las contraseñas antiguas por hashes de contraseñas aleatorias que se descartan. Luego `node bin/manage-users.js reset NOMBRE` permite asignar una nueva contraseña vía `BANK_NEW_PASSWORD`. Los comandos operan sobre la base definida por las variables `DB_*`. Las dos copias de `dvba.apk` incluidas en el material identifican el laboratorio original.
+Lehendik dagoen MySQL bolumen batean, hasierako eskema behin bakarrik exekutatzen da. Eguneratu aurretik, egin kopia bat, sortu gutxieneko baimenak dituen SQL kontua eta berritu JWT gakoa. `node bin/manage-users.js disable-legacy` komandoak pasahitz zaharrak baztertzen diren ausazko pasahitzen hashekin ordezkatzen ditu. Ondoren, `node bin/manage-users.js reset NOMBRE` komandoak pasahitz berria esleitzeko aukera ematen du `BANK_NEW_PASSWORD` bidez. Komandoek `DB_*` aldagaiek zehaztutako datu-basean lan egiten dute. Materialeko `dvba.apk` fitxategiaren bi kopiak jatorrizko laborategikoak dira.
 
-## 5. CI/CD y verificación
+## 5. CI/CD eta egiaztapena
 
-El [flujo de GitHub Actions](.github/workflows/security.yml) ejecuta las pruebas Django, Node y Android, valida ambos contenedores por HTTPS y prueba la integración MySQL. Genera artefactos Android de depuración y de release. Al enviar una etiqueta `v…`, y después de pasar las comprobaciones, publica las imágenes web y API en GitHub Container Registry. La carpeta recibida carece de un repositorio Git inicializado, por lo que la ejecución de GitHub y la publicación quedan pendientes de subir los cambios al repositorio de destino.
+[GitHub Actions lan-fluxuak](.github/workflows/security.yml) Django, Node eta Android probak exekutatzen ditu, bi edukiontziak HTTPS bidez baliozkotzen ditu eta MySQL integrazioa probatzen du. Androiden arazketa- eta release-artefaktuak sortzen ditu. `v…` etiketa bat bidaltzean, egiaztapenak gainditu ondoren, webgunearen eta APIaren irudiak GitHub Container Registry-n argitaratzen ditu. Jasotako karpetak ez zuen hasieratutako Git biltegirik. GitHubeko lan-fluxua exekutatzeko eta irudiak argitaratzeko, aldaketak helburuko biltegira igo behar dira oraindik.
 
-| Comprobación local | Resultado |
+| Egiaztapen lokala | Emaitza |
 | --- | --- |
-| Django | Ocho pruebas de acceso, CSRF, búsqueda y tratamiento de imágenes. Sin cambios pendientes de migración. HTTPS devolvió 200 con HSTS y CSP. El control de despliegue pasó con las opciones HSTS del entorno de prueba. |
-| Backend | Cinco pruebas de autorización, validación y credenciales. `npm audit --omit=dev` informó de cero vulnerabilidades conocidas en las dependencias de producción instaladas. HTTPS devolvió 200. |
-| MySQL | Se probaron las tres variantes SQL, las transferencias simultáneas, registro e inicio de sesión, PDF, revocación tras cambiar contraseña y permisos SQL efectivos. |
-| Android | Dos pruebas JVM, incluida la validación del origen HTTPS. Lint terminó con 0 errores y 242 avisos. Se compilaron los APK de depuración, release sin firmar y pruebas instrumentadas. El APK de depuración pasó la verificación de firma y se inspeccionó su manifiesto. |
-| GitHub Actions | El archivo se validó localmente con `actionlint`. |
+| Django | Sarbideari, CSRF babesari, bilaketari eta irudien tratamenduari buruzko zortzi proba. Ez zegoen migrazio-aldaketarik egiteke. HTTPS zerbitzuak 200 kodea itzuli zuen, HSTS eta CSP goiburuekin. Hedapen-egiaztapena gainditu zen proba-inguruneko HSTS aukerekin. |
+| Backend-a | Bost proba baimenei, baliozkotzeari eta kredentzialei buruz. `npm audit --omit=dev` komandoak ez zuen ahultasun ezagunik aurkitu instalatutako produkzio-mendekotasunetan. HTTPS zerbitzuak 200 kodea itzuli zuen. |
+| MySQL | Hiru SQL aldaerak, aldibereko transferentziak, erregistroa eta saio-hasiera, PDFa, pasahitza aldatzean tokenak baliogabetzea eta indarreko SQL baimenak probatu ziren. |
+| Android | Bi JVM proba, HTTPS jatorriaren baliozkotzea barne. Lintek 0 errore eta 242 abisu eman zituen. Arazketako APKak, sinatu gabeko release APKak eta proba instrumentatuetako APKak konpilatu ziren. Arazketako APKaren sinadura egiaztatu eta manifestua ikuskatu zen. |
+| GitHub Actions | Fitxategia lokalean baliozkotu zen `actionlint` erabiliz. |
 
-Los casos instrumentados de permisos y almacenamiento están en [SecurityInstrumentedTest.java](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/androidTest/java/com/app/damnvulnerablebank/SecurityInstrumentedTest.java). Para ejecutarlos con un dispositivo o emulador, usa `gradlew.bat connectedDebugAndroidTest`. El entorno de esta revisión no tenía un dispositivo Android conectado. Las pruebas web y de servidor se realizaron en local con datos sintéticos.
+Baimenen eta biltegiratzearen proba instrumentatuak [SecurityInstrumentedTest.java](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/src/androidTest/java/com/app/damnvulnerablebank/SecurityInstrumentedTest.java) fitxategian daude. Gailu edo emuladore batean exekutatzeko, erabili `gradlew.bat connectedDebugAndroidTest`. Berrikuspen honetako ingurunean ez zegoen Android gailurik konektatuta. Webgunearen eta zerbitzariaren probak lokalean egin ziren, datu sintetikoekin.
 
-### Evidencia de las pruebas locales
+### Proba lokalen ebidentzia
 
-![Extractos de ejecución de Django, MySQL y Android](evidencias/verificacion-local.png)
+![Django, MySQL eta Android exekuzioen zatiak](evidencias/verificacion-local.png)
 
-El [APK de depuración](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/build/outputs/apk/debug/app-debug.apk) está listo para instalar en un entorno de pruebas. Si el APK antiguo está instalado con otra firma, Android requiere desinstalarlo antes de instalar esta compilación de depuración. La desinstalación borra sus datos locales. El manifiesto fusionado incluye el permiso de huella para compatibilidad y un permiso interno de firma que añade AndroidX.
+[Arazketako APK fitxategia](Damn-Vulnerable-Bank-master/DamnVulnerableBank/app/build/outputs/apk/debug/app-debug.apk) proba-ingurune batean instalatzeko prest dago. APK zaharra beste sinadura batekin instalatuta badago, Androidek hura desinstalatzeko eskatzen du arazketa-konpilazio hau instalatu aurretik. Desinstalazioak aplikazioaren datu lokalak ezabatzen ditu. Manifestu bateratuak hatz-markaren baimena jasotzen du bateragarritasunerako, baita AndroidXek gehitutako barneko sinadura-baimen bat ere.
