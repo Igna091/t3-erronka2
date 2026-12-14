@@ -246,7 +246,7 @@ services:
   # that pattern, so the site can't be used to send mail to anyone at all.
   mailpit:
     <<: *hardening
-    image: axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498
+    image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
     user: "65534:65534"
     entrypoint:
       - /bin/sh
