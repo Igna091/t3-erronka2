@@ -9,7 +9,7 @@
 # Stages: base (PHP + extensions) -> dev (adds Composer; the "tools" service in compose.dev.yaml)
 #         -> vendor (installs production dependencies) -> runtime (what web01 runs; no Composer).
 
-FROM php:8.5.12-fpm-alpine3.24@sha256:4c2818074ec49f6abe46620f3965e0cb75bc3a5f2b417edd1aacaba6f091c40e AS base
+FROM php:8.6.1-fpm-alpine3.24@sha256:82ad7bbdce820fac7963de97e5958966135b69d5967cd9745dfe6c49256ea03d AS base
 
 # pdo_pgsql for PostgreSQL; gd to re-encode uploaded photos (and draw a self-hosted CAPTCHA,
 # since php has no route to the internet). The compiler and -dev packages are removed afterwards
